@@ -1,6 +1,7 @@
 
 package com.tomato.live.order;
 
+import com.tomato.live.dispatch.DispatchService;
 import com.tomato.live.order.dto.CreateOrderRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,9 +10,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderService {
 
     private final OrderRepository orderRepository;
+    private final DispatchService dispatchService;
 
-    public OrderService(OrderRepository orderRepository) {
+    public OrderService(OrderRepository orderRepository,DispatchService dispatchService) {
         this.orderRepository = orderRepository;
+        this.dispatchService = dispatchService;
+
     }
 
     @Transactional
@@ -91,6 +95,9 @@ public class OrderService {
                             + " -> "
                             + newStatus
             );
+        }
+        if (order.getStatus() == OrderStatus.READY) {
+            dispatchService.enqueueOrder(order.getId());
         }
 
         order.setStatus(newStatus);

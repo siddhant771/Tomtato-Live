@@ -19,6 +19,11 @@ public class Order {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    @Column(name = "restaurant_id")
+    private Long restaurantId;
+
+    @Column(name = "rider_id")
+    private Long riderId;
 
     @Column(nullable = false)
     private Long customerId;
@@ -57,6 +62,13 @@ public class Order {
 
     public BigDecimal getTotal() {
         return total;
+    }
+    public Long getRestaurantId() {
+        return restaurantId;
+    }
+
+    public Long getRiderId() {
+        return riderId;
     }
 
     public OrderStatus getStatus() {

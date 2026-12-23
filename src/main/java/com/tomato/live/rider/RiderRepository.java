@@ -6,15 +6,18 @@ import com.tomato.live.rider.entity.RiderStatus;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
-public interface RiderRepository
-        extends JpaRepository<Rider, Long> {
+public interface RiderRepository extends JpaRepository<Rider, Long> {
 
+    // Find riders by status
     List<Rider> findByStatus(RiderStatus status);
 
+
+    // Find nearby available riders using PostGIS
     @Query(value = """
         SELECT id
         FROM riders
@@ -44,5 +47,56 @@ public interface RiderRepository
             @Param("latitude") double latitude,
             @Param("longitude") double longitude,
             @Param("radiusMeters") double radiusMeters
+    );
+
+
+    // Accept a pending dispatch offer
+    @Modifying
+    @Query(value = """
+        UPDATE dispatch_offers
+        SET status = 'ACCEPTED',
+            responded_at = CURRENT_TIMESTAMP
+        WHERE id = :offerId
+          AND rider_id = :riderId
+          AND status = 'PENDING'
+          AND expires_at > CURRENT_TIMESTAMP
+        """, nativeQuery = true)
+    int acceptPendingOffer(
+            @Param("offerId") Long offerId,
+            @Param("riderId") Long riderId
+    );
+
+
+    // Assign rider to an order
+    @Modifying
+    @Query(value = """
+        UPDATE orders
+        SET rider_id = :riderId,
+            status = 'ASSIGNED'
+        WHERE id = :orderId
+          AND status = 'READY'
+          AND rider_id IS NULL
+        """, nativeQuery = true)
+    int assignRider(
+            @Param("orderId") Long orderId,
+            @Param("riderId") Long riderId
+    );
+
+
+    // Atomically reserve rider capacity
+    @Modifying
+    @Query(value = """
+        UPDATE riders
+        SET active_orders = active_orders + 1,
+            status = CASE
+                WHEN active_orders + 1 >= capacity THEN 'BUSY'
+                ELSE 'AVAILABLE'
+            END
+        WHERE id = :riderId
+          AND active_orders < capacity
+          AND status <> 'OFFLINE'
+        """, nativeQuery = true)
+    int reserveCapacity(
+            @Param("riderId") Long riderId
     );
 }

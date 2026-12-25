@@ -29,4 +29,14 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             @Param("orderId") Long orderId,
             @Param("riderId") Long riderId
     );
+
+    @Modifying
+    @Query(value = """
+    UPDATE orders
+    SET status = 'CONFIRMED'
+    WHERE id = :orderId
+      AND status IN ('CREATED', 'PAYMENT_PENDING')
+    """, nativeQuery = true)
+    int confirmPayment(@Param("orderId") Long orderId);
+
 }

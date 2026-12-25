@@ -54,7 +54,8 @@ public class SecurityConfig {
                                 "/api/auth/login",
                                 "/actuator/health",
                                 "/docs/**",
-                                "/v3/api-docs/**"
+                                "/v3/api-docs/**",
+                                "/api/payments/webhook"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )

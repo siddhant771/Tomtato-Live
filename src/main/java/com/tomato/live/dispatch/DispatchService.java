@@ -13,6 +13,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.tomato.live.dispatch.dto.OfferResponse;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -133,6 +135,7 @@ public class DispatchService {
                 .toList();
     }
 
+
     @Transactional
     public OfferResponse acceptOffer(Long riderId, Long offerId) {
 
@@ -141,55 +144,61 @@ public class DispatchService {
                 .orElseThrow(() ->
                         new IllegalArgumentException("Offer not found"));
 
-        if (offer.getStatus() != OfferStatus.PENDING ||
-                !offer.getExpiresAt().isAfter(
-                        java.time.LocalDateTime.now())) {
-            throw new IllegalStateException(
-                    "Offer has expired or is no longer available"
-            );
+        if (offer.getStatus() != OfferStatus.PENDING) {
+            throw new IllegalStateException("Offer is no longer available");
         }
 
-        // Claim the order first. Only one rider can win.
+        if (!offer.getExpiresAt().isAfter(LocalDateTime.now())) {
+            throw new IllegalStateException("Offer has expired");
+        }
+
+        // Step 1: Atomically claim the order.
         int assigned = orderRepository.assignRider(
-                offer.getOrderId(), riderId
+                offer.getOrderId(),
+                riderId
         );
 
-        if (assigned == 0) {
+        if (assigned != 1) {
             throw new IllegalStateException(
                     "Order has already been assigned"
             );
         }
 
-        // Reserve one capacity slot for this rider.
+        // Step 2: Atomically reserve rider capacity.
         int reserved = riderRepository.reserveCapacity(riderId);
 
-        if (reserved == 0) {
+        if (reserved != 1) {
             throw new IllegalStateException(
                     "Rider has no available capacity"
             );
         }
 
-        // Accept only if this offer is still pending and unexpired.
+        // Step 3: Accept only an unexpired pending offer.
         int accepted = offerRepository.acceptPendingOffer(
-                offerId, riderId
+                offerId,
+                riderId
         );
 
-        if (accepted == 0) {
+        if (accepted != 1) {
             throw new IllegalStateException(
-                    "Offer has expired or has already been accepted"
+                    "Offer could not be accepted"
             );
         }
-        offer.setStatus(OfferStatus.ACCEPTED);
 
-        // Other offers for this order are no longer usable.
+        // Step 4: Expire competing offers for this order.
         offerRepository.expireOtherPendingOffers(
-                offer.getOrderId(), offerId
+                offer.getOrderId(),
+                offerId
         );
 
-        return OfferResponse.from(
-                offerRepository.findById(offerId).orElseThrow()
+        return new OfferResponse(
+                offer.getId(),
+                offer.getOrderId(),
+                OfferStatus.ACCEPTED,
+                offer.getExpiresAt()
         );
     }
+
     @Transactional
     public void retryExpiredOffers() {
 

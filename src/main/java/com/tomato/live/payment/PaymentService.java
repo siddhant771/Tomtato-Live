@@ -179,6 +179,9 @@ public class PaymentService {
 
         try {
             String signedPayload = timestamp + "." + rawBody;
+            System.out.println("JAVA PAYLOAD: [" + signedPayload + "]");
+            System.out.println("JAVA SECRET: [" + webhookSecret + "]");
+            System.out.println("JAVA RECEIVED SIGNATURE: [" + receivedSignature + "]");
 
             Mac mac = Mac.getInstance("HmacSHA256");
 

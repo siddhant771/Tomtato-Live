@@ -96,10 +96,9 @@ public class OrderService {
                             + newStatus
             );
         }
-        if (order.getStatus() == OrderStatus.READY) {
+        if (newStatus == OrderStatus.READY) {
             dispatchService.enqueueOrder(order.getId());
         }
-
         order.setStatus(newStatus);
 
         return orderRepository.save(order);
